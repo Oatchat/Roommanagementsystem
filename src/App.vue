@@ -17,6 +17,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Sidebar from './components/Sidebar.vue';
 import Dashboard from './views/Dashboard.vue';
 import InvoiceForm from './views/InvoiceForm.vue';
+import InvoiceFormBatch from './views/InvoiceFormBatch.vue';
 import MoveInBilling from './views/MoveInBilling.vue';
 import InvoiceHistory from './views/InvoiceHistory.vue';
 import TenantManager from './views/TenantManager.vue';
@@ -31,9 +32,15 @@ const activeTab = ref('dashboard');
 const loading = ref(true);
 const authLoading = ref(true);
 const user = ref(null);
-const isProcessing = ref(false); 
+const isProcessing = ref(false);
 const toastMessage = ref('สำเร็จ!');
 const copySuccess = ref(false);
+
+const invoiceFormMode = ref(localStorage.getItem('invoiceFormMode') || 'single');
+const setInvoiceFormMode = (mode) => {
+  invoiceFormMode.value = mode;
+  try { localStorage.setItem('invoiceFormMode', mode); } catch (_) {}
+};
 
 const ownerSettings = ref({
   apartmentName: 'พี่ปุ้ยห้องพัก',
@@ -128,21 +135,22 @@ const showToast = (msg = 'สำเร็จ!', duration = 3000) => {
   setTimeout(() => copySuccess.value = false, duration);
 };
 
+const saveInvoiceCore = async (invoice, tenantId = null, newMeter = null) => {
+  const { id, ...invoiceData } = invoice;
+  await addDoc(collection(db, 'invoices'), {
+    ...invoiceData,
+    createdAt: Date.now()
+  });
+  if (tenantId && newMeter !== null && newMeter !== undefined) {
+    const tenantRef = doc(db, 'tenants', tenantId);
+    await updateDoc(tenantRef, { electricityPrev: newMeter });
+  }
+};
+
 const handleSaveInvoice = async (invoice, tenantId = null, newMeter = null) => {
   isProcessing.value = true;
   try {
-    const { id, ...invoiceData } = invoice;
-
-    await addDoc(collection(db, 'invoices'), {
-        ...invoiceData,
-        createdAt: Date.now()
-    });
-
-    if (tenantId && newMeter !== null && newMeter !== undefined) {
-      const tenantRef = doc(db, 'tenants', tenantId);
-      await updateDoc(tenantRef, { electricityPrev: newMeter });
-    }
-
+    await saveInvoiceCore(invoice, tenantId, newMeter);
     activeTab.value = 'history';
     showToast('บันทึกบิลสำเร็จ!');
   } catch (e) {
@@ -151,6 +159,10 @@ const handleSaveInvoice = async (invoice, tenantId = null, newMeter = null) => {
   } finally {
     isProcessing.value = false;
   }
+};
+
+const handleBatchSaveRow = async (invoice, tenantId = null, newMeter = null) => {
+  await saveInvoiceCore(invoice, tenantId, newMeter);
 };
 
 const handleSaveTenant = async (tenant) => {
@@ -333,13 +345,26 @@ const handleDeleteExpense = async (id) => {
           :expenses="expenses"
         />
         
-        <InvoiceForm
-          v-if="activeTab === 'create'"
-          :tenants="tenants"
-          :ownerSettings="ownerSettings"
-          :isProcessing="isProcessing"
-          @save="handleSaveInvoice"
-        />
+        <template v-if="activeTab === 'create'">
+          <InvoiceForm
+            v-if="invoiceFormMode === 'single'"
+            :tenants="tenants"
+            :ownerSettings="ownerSettings"
+            :isProcessing="isProcessing"
+            @save="handleSaveInvoice"
+            @switch-mode="setInvoiceFormMode"
+          />
+          <InvoiceFormBatch
+            v-else
+            :tenants="tenants"
+            :invoices="invoices"
+            :ownerSettings="ownerSettings"
+            :isProcessing="isProcessing"
+            :saveInvoice="handleBatchSaveRow"
+            @switch-mode="setInvoiceFormMode"
+            @toast="showToast"
+          />
+        </template>
 
         <MoveInBilling
           v-if="activeTab === 'move-in'"

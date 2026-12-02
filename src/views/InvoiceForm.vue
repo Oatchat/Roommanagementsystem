@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { PlusCircle, Zap, Droplets, Globe, ReceiptText } from 'lucide-vue-next';
+import { PlusCircle, Zap, Droplets, Globe, ReceiptText, TableProperties } from 'lucide-vue-next';
 import InvoicePreview from '../components/InvoicePreview.vue';
 
 const props = defineProps(['tenants', 'ownerSettings', 'isProcessing']);
-const emit = defineEmits(['save', 'update-meter']);
+const emit = defineEmits(['save', 'update-meter', 'switch-mode']);
 
 const thaiMonths = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -114,18 +114,28 @@ const handleSave = () => {
       
       <!-- Form Container -->
       <div class="bg-white p-8 md:p-10 rounded-[40px] shadow-sm border border-slate-100">
-        <div class="flex justify-between items-center mb-8">
+        <div class="flex justify-between items-center mb-8 gap-3 flex-wrap">
             <h2 class="text-3xl font-black flex items-center gap-3 text-green-700">
                 <PlusCircle class="w-8 h-8" />
                 สร้างบิลใหม่
             </h2>
-            <button 
-                v-if="selectedTenant"
-                @click="showMobilePreview = !showMobilePreview"
-                class="lg:hidden flex items-center gap-2 bg-green-50 text-green-700 px-4 py-2 rounded-xl font-bold text-xs"
-            >
-                {{ showMobilePreview ? 'ซ่อนพรีวิว' : 'ดูพรีวิวบิล' }}
-            </button>
+            <div class="flex items-center gap-2">
+                <button
+                    @click="emit('switch-mode', 'batch')"
+                    class="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 text-slate-700 px-4 py-2 rounded-xl font-bold text-xs transition-all"
+                    title="ออกบิลหลายห้องพร้อมกันในตารางเดียว"
+                >
+                    <TableProperties class="w-4 h-4" />
+                    โหมดตาราง
+                </button>
+                <button
+                    v-if="selectedTenant"
+                    @click="showMobilePreview = !showMobilePreview"
+                    class="lg:hidden flex items-center gap-2 bg-green-50 text-green-700 px-4 py-2 rounded-xl font-bold text-xs"
+                >
+                    {{ showMobilePreview ? 'ซ่อนพรีวิว' : 'ดูพรีวิวบิล' }}
+                </button>
+            </div>
         </div>
 
         <div class="space-y-8">
