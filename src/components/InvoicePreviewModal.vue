@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Download, Copy, X } from 'lucide-vue-next';
-import { toPng } from 'html-to-image';
+import { domToPng } from 'modern-screenshot';
 import InvoicePreview from './InvoicePreview.vue';
 
 const props = defineProps(['invoice']);
@@ -11,23 +11,34 @@ const invoiceRef = ref(null);
 const isSaving = ref(false);
 
 const saveAsImage = async () => {
-  if (!invoiceRef.value || isSaving.value) return;
+  if (!invoiceRef.value) {
+    alert('ยังโหลดบิลไม่เสร็จ กรุณารอสักครู่แล้วลองใหม่');
+    return;
+  }
+  if (isSaving.value) return;
   isSaving.value = true;
   try {
-    const dataUrl = await toPng(invoiceRef.value, {
-      pixelRatio: 2,
+    const dataUrl = await domToPng(invoiceRef.value, {
+      scale: 2,
       backgroundColor: '#ffffff',
-      cacheBust: true,
     });
+    if (!dataUrl || dataUrl === 'data:,') {
+      throw new Error('สร้างรูปไม่สำเร็จ (ว่าง)');
+    }
     const { roomNumber, month, year } = props.invoice;
     const safe = (v) => String(v ?? '').replace(/[\\/:*?"<>|]/g, '').trim();
-    const filename = `invoice-${safe(roomNumber)}-${safe(month)}-${safe(year)}.png`;
+    const filename = `บิล-ห้อง${safe(roomNumber)}-${safe(month)}-${safe(year)}.png`;
     const link = document.createElement('a');
     link.download = filename;
     link.href = dataUrl;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    emit('toast', `บันทึกรูปเรียบร้อย: ${filename}`);
   } catch (err) {
     console.error('Save image failed', err);
+    const msg = String(err?.message || err || '');
+    alert('บันทึกรูปไม่สำเร็จ: ' + (msg || 'ไม่ทราบสาเหตุ'));
   } finally {
     isSaving.value = false;
   }
@@ -70,7 +81,7 @@ const shareInvoice = () => {
 
 💳 ชำระเงินที่: ${invoice.bankInfo}
 ⏰ กรุณาชำระภายในวันที่ 5`;
-  
+
   copyToClipboard(text);
 };
 </script>
@@ -79,7 +90,7 @@ const shareInvoice = () => {
   <Transition name="modal">
     <div class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[100] flex items-center justify-center p-4">
       <div class="bg-white rounded-[40px] w-full max-w-4xl max-h-[90vh] overflow-y-auto p-4 md:p-10 relative shadow-2xl animate-in zoom-in-95 duration-300">
-        
+
         <!-- Controls -->
         <div class="sticky top-0 right-0 z-50 flex justify-between items-center mb-8 no-print bg-white/80 backdrop-blur pb-4">
             <h3 class="text-xl font-black uppercase tracking-widest text-slate-400 italic">Invoice Viewer</h3>
@@ -92,14 +103,14 @@ const shareInvoice = () => {
                     <Download class="w-5 h-5" />
                     {{ isSaving ? 'กำลังบันทึก...' : 'บันทึกรูป' }}
                 </button>
-                <button 
+                <button
                     @click="shareInvoice"
                     class="bg-slate-100 text-slate-600 px-6 py-3 rounded-2xl font-black flex items-center gap-2 hover:bg-slate-200 transition-all"
                 >
                     <Copy class="w-5 h-5" />
                     คัดลอกข้อความ
                 </button>
-                <button 
+                <button
                     @click="emit('close')"
                     class="bg-red-50 text-red-500 w-12 h-12 rounded-2xl flex items-center justify-center hover:bg-red-100 transition-all"
                 >
